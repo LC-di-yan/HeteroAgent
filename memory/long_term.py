@@ -27,8 +27,8 @@
 
 5. 返回契约（供 knowledge_rag 置信度阈值使用）
    每条结果同时带两种分数：
-   - score ∈ [0,1]：向量通道为 cosine 裁剪到 [0,1]，BM25-only 命中为该路分数的
-     min-max 归一化；可直接与 0.30 这类阈值比较。
+   - score ∈ [0,1]：向量通道为 cosine 裁剪到 [0,1]，BM25-only 命中经 s/(s+k)
+     绝对饱和映射；可直接与 0.30 这类阈值比较。
    - rrf_score：原始 RRF 融合分（约 0.016~0.033），只用于排序，绝不用于阈值判断。
 
 BM25 性能：文档入库时预分词并缓存 doc_id -> tokens/tf/dl，IDF 只在语料变更时
@@ -579,7 +579,7 @@ class HybridSearchMixin:
         else:
             results = self._fallback_search(query, top_k)
         # 统一返回契约：
-        #   score     ∈ [0,1] 可比相似度（向量通道 = cosine 裁剪；BM25-only = 该路 min-max）
+        #   score     ∈ [0,1] 可比相似度（向量通道 = cosine 裁剪；BM25-only = 该路 s/(s+k) 饱和映射）
         #   rrf_score = 原始 RRF 融合分（约 0.016~0.033），仅用于排序，不要拿去比阈值
         for item in results:
             item["score"] = to_unit_score(item.get("score"))
@@ -608,7 +608,7 @@ class HybridSearchMixin:
         """Hybrid Search：向量 + BM25 -> RRF(k=60)。返回契约见下。
 
         - score：归一化相似度 ∈ [0,1]。向量通道 = cosine 裁剪到 [0,1]；
-          BM25-only 命中 = 该路分数 min-max 归一化（单条命中记 1.0）。
+          BM25-only 命中 = 该路分数 s/(s+k) 绝对饱和映射（弱匹配不会被抬成 1.0）。
           该字段可直接与 knowledge_rag 的置信度阈值（默认 0.30）比较。
         - rrf_score：原始 RRF 融合分（约 0.016~0.033），只用于排序，不参与阈值判断。
         - 另有 id / content / source；BM25 通道命中还带原始 bm25_score。
