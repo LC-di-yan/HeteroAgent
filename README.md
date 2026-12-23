@@ -169,7 +169,7 @@ curl -X POST http://127.0.0.1:8000/api/chat ^
 | `EMBEDDING_MODEL` / `EMBEDDING_DIM` | `text-embedding-3-small` / 1536 | 向量模型与维度 |
 | `ALLOW_EMBEDDING_FALLBACK` | `false` | 关闭时 embedding 不可用即报错（禁止伪向量） |
 | `RAG_CONFIDENCE_THRESHOLD` | `0.30` | 低于阈值转人工；**务必用 `make calibrate` 按自己的 embedding 模型校准**（实测某模型最优值为 0.53） |
-| `RERANK_ENABLED` / `RERANK_MODEL` | `false` / bge-reranker-v2-m3 | 本地交叉编码器重排 |
+| `RERANK_ENABLED` / `RERANK_MODEL` | `false` / BAAI/bge-reranker-v2-m3 | 本地交叉编码器重排 |
 | `RERANK_API_BASE_URL` / `RERANK_API_KEY` | 空 / 空 | API 重排（`/rerank`），配置后优先于本地模型 |
 | `EMBEDDING_API_KEY` / `EMBEDDING_BASE_URL` | 空 / 空 | Embedding 独立供应商（留空复用 LLM 凭据） |
 | `API_KEYS` / `REQUIRE_AUTH` | 空 / `false` | 接口鉴权 |
