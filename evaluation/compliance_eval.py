@@ -123,7 +123,7 @@ async def evaluate_compliance(checker, cases: list[ComplianceCase] | None = None
         if case.expect_masked:
             masking_total += 1
             masked = result.sanitized_content or ""
-            if masked != case.text and "****" in masked or "***" in masked:
+            if masked != case.text and ("****" in masked or "***" in masked):
                 masking_ok += 1
             else:
                 failures.append({"id": case.case_id, "type": "脱敏失败", "text": case.text})

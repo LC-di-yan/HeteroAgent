@@ -49,3 +49,23 @@ def test_custom_case_with_wrong_label_is_reported():
     report = asyncio.run(evaluate_compliance(_AlwaysBlock(), cases=[case]))
     assert report.fp == 1 and report.tp == 0
     assert report.to_dict()["metrics"]["precision"] == 0.0
+
+
+class _NoopMask:
+    """脱敏桩：原样返回内容，不做任何替换。"""
+
+    async def rule_check(self, content):  # noqa: ANN001
+        class _R:
+            passed = True
+            violations = []
+            sanitized_content = content
+        return _R()
+
+
+def test_masking_not_counted_when_content_unchanged():
+    # 原文自带 "***" 但没有被改动：不能仅凭含星号就计为脱敏成功
+    case = ComplianceCase("x2", "订单 *** 待核实", should_block=False, category="pii", expect_masked=True)
+    report = asyncio.run(evaluate_compliance(_NoopMask(), cases=[case]))
+    assert report.masking_total == 1
+    assert report.masking_ok == 0
+    assert any(f["type"] == "脱敏失败" for f in report.failures)
