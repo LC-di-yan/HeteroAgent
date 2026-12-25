@@ -699,6 +699,15 @@ def create_app(
             return
 
         await _guard_message(message)
+        # 用量预算：流式端点与 /api/chat 同口径扣当日请求配额，避免借 SSE 绕过成本护栏
+        budget = app.state.budget.consume(user_id)
+        if not budget.allowed:
+            yield {
+                "type": "error",
+                "status": 429,
+                "message": f"已超出当日用量配额（{budget.reason}），请于 {budget.reset_at:.0f} 后重试",
+            }
+            return
         trace_id = uuid.uuid4().hex
         await app.state.stm.add_message(session_id, "user", message)
         context_messages = await _build_context_messages(
@@ -771,6 +780,9 @@ def create_app(
             return
 
         response_text = state.get("final_response", "")
+        app.state.budget.add_tokens(
+            user_id, count_tokens(message) + count_tokens(response_text)
+        )
         await app.state.stm.add_message(session_id, "assistant", response_text)
         yield {
             "type": "response",

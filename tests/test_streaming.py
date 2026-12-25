@@ -182,3 +182,29 @@ def test_single_mode_graph_still_supported():
     events = _events(resp.text)
     assert not [e for e in events if e["type"] == "token"]
     assert any(e["type"] == "response" for e in events)
+
+
+def test_stream_honors_daily_budget_quota():
+    """流式端点也应按当日预算拒绝超额请求，与 /api/chat 同口径。"""
+    st = Settings(require_auth=False, api_keys="", rate_limit_per_minute=1000,
+                  tenant_daily_requests=1)
+    approvals = MemoryApprovalStore()
+    app = create_app(
+        settings=st, graph=FakeStreamGraph(
+            [{"synthesize": {"final_response": "答案", "intent": "knowledge_rag"}}]),
+        short_term_memory=StubSTM(), long_term_memory=StubLTM(), approvals=approvals,
+    )
+    client = TestClient(app)
+
+    first = client.post("/api/chat/stream", json={"message": "hi", "user_id": "q-user"})
+    assert first.status_code == 200
+    assert not any(e.get("status") == 429 for e in _events(first.text))
+
+    second = client.post("/api/chat/stream", json={"message": "hi", "user_id": "q-user"})
+    events = _events(second.text)
+    denied = next(e for e in events if e["type"] == "error")
+    assert denied["status"] == 429
+
+    other = client.post("/api/chat/stream", json={"message": "hi", "user_id": "other-user"})
+    assert other.status_code == 200
+    assert not any(e.get("status") == 429 for e in _events(other.text))
