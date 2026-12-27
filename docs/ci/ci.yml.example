@@ -20,9 +20,8 @@
 # package  ：仅在 push 到 main 时构建镜像（push: false，只验证可构建性，
 #            不推任何 registry；镜像版本策略属于后续任务）。
 #
-# 已知事实：Dockerfile 里有 "COPY mcp/ ./mcp/"，而仓库根的实际目录是
-# tooling/（见 docs/adr/0006），因此 package  job 在 Dockerfile 修正前会失败。
-# 本工作流不修改 Dockerfile（不在本次改动范围内），失败即为真实回归信号。
+# 工具目录已迁入 tooling/（见 docs/adr/0006），Dockerfile 按 tooling/ 拷贝应用代码；
+# package job 仅验证镜像可构建性，构建失败即为真实回归信号。
 # ══════════════════════════════════════════════════════════════════════
 
 name: CI
