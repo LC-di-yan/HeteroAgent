@@ -77,11 +77,8 @@ docker run --rm -p 8000:8000 --env-file .env \
   连不上宿主 Redis 时请显式覆盖：`-e REDIS_URL=redis://host.docker.internal:6379/0`。
 - 查看健康状态：`docker inspect --format '{{.State.Health.Status}}' <容器名>`。
 
-> ⚠️ 已知阻塞（本文写作时实测）：`Dockerfile` 中有一行 `COPY mcp/ ./mcp/`，
-> 而仓库根的实际目录已改名 `tooling/`（[ADR 0006](adr/0006-layout-and-dependency-policy.md)），
-> `mcp/` 不存在，因此 **`docker build` 目前会在该层失败**，`make docker-build`、
-> CI 的 `package` job 同样失败。修复方式是把该行改为 `COPY --chown=appuser:appgroup tooling/ ./tooling/`。
-> 该文件不在本轮改动范围内（本轮只交付 CI/编排/文档），修正前请勿把构建失败误判为编排问题。
+> 工具目录已迁入 `tooling/`（[ADR 0006](adr/0006-layout-and-dependency-policy.md)），
+> `Dockerfile` 按 `tooling/` 显式拷贝应用代码；镜像构建不再引用旧的 `mcp/` 目录。
 
 ---
 
@@ -144,7 +141,7 @@ docker compose logs -f app
 → Find Traces。发一轮对话：
 
 ```bash
-curl -X POST http://localhost:8000/chat \
+curl -X POST http://localhost:8000/api/chat \
   -H "Content-Type: application/json" \
   -d '{"message":"我的订单还没发货","user_id":"u_demo"}'
 ```
@@ -222,7 +219,6 @@ compose 默认**单副本**。加副本（`docker compose up -d --scale app=2`�
 | **401** `缺少或无效的 API Key` | `REQUIRE_AUTH=true` 但未带 `X-API-Key`，或 key 不在 `API_KEYS` 白名单 | `curl -H "X-API-Key: <key>"`；核对 `API_KEYS` 逗号分隔项无多余空格 |
 | **400** `检测到疑似提示注入攻击` | `security` 注入检测命中（拦截不是解析失败） | 复核内容；确属误报再调整检测规则，别关掉整个检测 |
 | 容器一直 `unhealthy` | 应用启动失败或 `start_period` 太短 | `docker compose logs app`；先看 `/health/ready` 的 detail 是哪个子项没起 |
-| `docker build` 在 `COPY mcp/ ./mcp/` 失败 | Dockerfile 引用已改名的目录（实际为 `tooling/`） | 见第 2 节警告：改成 `COPY tooling/ ./tooling/` |
 | `sqlite3.DatabaseError: database is locked` | 多个进程共享同一个 `var/checkpoints.db` | SQLite 不支持多进程共享写：回到单副本，或按第 4 节切 Postgres |
 | Windows 下 `make` 不存在 | 未装 make | 用目标上方注释里的等价裸命令；`make` 仅要求命令行以 Tab 缩进，不要用空格重写 |
 
@@ -236,12 +232,12 @@ compose 默认**单副本**。加副本（`docker compose up -d --scale app=2`�
       `allow_credentials` 逻辑与 `*` 互斥（`api/main.py:296`）。
 - [ ] **`.env` 不提交**：已在 `.gitignore`/`.dockerignore` 排除，仓库只留 `.env.example`。
       密钥泄漏后先轮换再排查，改历史不算处置完毕。
-- [ ] `DEBUG=false`、`ENABLE_DEBUG_TOOL_ENDPOINTS=false`（调试端点可直调工具）。
+- [ ] `ENABLE_DEBUG_TOOL_ENDPOINTS=false`（调试端点可直调工具）。
 - [ ] 容器以非 root 运行（Dockerfile 已固化 `appuser`），不要加 `--privileged` / `user: root`。
 - [ ] Redis 不映射宿主端口（compose 已如此）；对外暴露时加 `requirepass` 并改用网络策略隔离。
 - [ ] `MAX_BODY_BYTES` / `MAX_MESSAGE_CHARS` / `RATE_LIMIT_PER_MINUTE` 按真实流量设定，
       并在反向代理层同步 body 上限，否则大 payload 先打满应用内存。
-- [ ] `APPROVAL_TTL_SECONDS`、`CHECKPOINT_RETENTION_DAYS` 与合规留存要求对齐；
+- [ ] `APPROVAL_TTL_SECONDS` 与合规留存要求对齐；检查点保留周期由运维轮换（见第 4 节，应用层不提供 retention 配置项）。
       `var/` 里的检查点含会话内容，纳入备份与清理策略。
 - [ ] `OTEL_CONSOLE_EXPORT=false`（生产 trace 走 `/health` 之外的 OTLP 端点，控制台导出会把内容打到 stdout）。
 - [ ] 生产镜像 tag 固定版本（`heteroagent:0.3.0`），不用 `latest`；`jaegertracing/all-in-one:latest`
@@ -258,7 +254,7 @@ compose 默认**单副本**。加副本（`docker compose up -d --scale app=2`�
   `REQUIRE_AUTH=false` / `OTEL_CONSOLE_EXPORT=false` 保证离线复现。
   本地 `make lint` + `make test` 与之等价（当前基线 188 passed）。
 - `package`（needs lint-test，仅 push 到 main）：`docker/build-push-action` 且 `push: false`，
-  只验证可构建性，不推 registry；受第 2 节的 `COPY mcp/` 阻塞影响。
+  只验证可构建性，不推 registry。
 - `concurrency` 按 workflow+ref 取消进行中的旧运行；`permissions: contents: read`。
 
 尚未纳入 CI 的 T-P2-05 规划项（类型检查、评估回归门禁、依赖审计）：
