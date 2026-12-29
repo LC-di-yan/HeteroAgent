@@ -281,7 +281,8 @@ class KnowledgeRAGAgent:
 
         original_query = getattr(messages[-1], "content", "") or ""
         user_context = self._user_context(state)
-        tenant = str(state.get("tenant_id") or "default")
+        # 本应用主体标识为 user_id（状态 schema 无 tenant_id；审批单与事实存储也按 user_id 作用域）
+        tenant = str(state.get("user_id") or "default")
 
         # 语义缓存：只对"非个性化"问题生效（带用户事实的请求既不读也不写缓存）
         cache = self.semantic_cache

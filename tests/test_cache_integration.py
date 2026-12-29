@@ -66,6 +66,20 @@ def test_punctuation_variant_hits_cache():
     assert hit["sub_results"]["cache"]["hit"] is True
 
 
+def test_cache_isolated_by_user_id():
+    # 缓存作用域跟随 user_id：不同用户的同一问题互不可见，不跨用户复用答案。
+    llm = FakeLLM(["理财收益", "答案A", "PASS", "理财收益", "答案B", "PASS"])
+    cache = SemanticCache()
+    agent = _agent(llm, cache)
+
+    asyncio.run(agent.process(_state("理财产品A收益多少", user_id="u1")))
+    second = asyncio.run(agent.process(_state("理财产品A收益多少", user_id="u2")))
+
+    assert second["sub_results"].get("cache") is None
+    # u1、u2 各自写入一条；若作用域塌缩为同一默认租户，第二人会命中而不写缓存
+    assert cache.stats()["entries"] == 2
+
+
 def test_personalised_requests_bypass_cache():
     store = ContextStore()
     store.put_fact("u1", "ticket", "TK-20261106-ABC123")
