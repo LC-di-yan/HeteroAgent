@@ -81,7 +81,7 @@ hooks:
 check:
 	$(PY) scripts/check.py
 
-# 本地 CI 等价物：与 .github/workflows/ci.yml 同步骤（lint → test → 评估门禁）
+# 本地 CI 等价物：与 docs/ci/ci.yml.example 模板同步骤（lint → test → 评估门禁）
 # 等价命令：ruff check . --exclude docs && pytest -q && python -m evaluation.run --with-trajectory
 ci: lint test
 	$(PY) -m evaluation.run --with-trajectory

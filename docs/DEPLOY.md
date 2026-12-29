@@ -160,7 +160,7 @@ r=urllib.request.urlopen('http://127.0.0.1:8000/health/ready',timeout=4); \
 print(r.status, r.read().decode()); sys.exit(0 if r.status==200 else 1)"
 ```
 
-`/health/ready` 判据是 `app.state.graph` 与 `app.state.ltm` 均非空（`api/main.py:357-362`）：
+`/health/ready` 判据是 `app.state.graph` 与 `app.state.ltm` 均非空（`api/main.py:518-523`）：
 任一为空返回 **503**，detail 里逐子项给出 `{"ready":false,"graph":bool,"vector_store":bool}`，
 据此能直接判断是 LLM 侧还是向量库侧没起来。 `/health` 为兼容保留的旧端点（恒 200），
 负载均衡请用 `/health/live` + `/health/ready` 两个探针。
@@ -210,7 +210,7 @@ compose 默认**单副本**。加副本（`docker compose up -d --scale app=2`�
 
 | 症状 | 根因 | 处理 |
 | --- | --- | --- |
-| `/health/ready` 返回 **503**，`detail.graph=false` | `OPENAI_API_KEY` 未配置/为空，LLM 初始化失败（`api/main.py:219`） | 在 `.env` 填 key 后重启；容器确认 `--env-file .env` 生效。诊断只看 `/health/ready` 的 detail，别用 `/health`（它恒 200） |
+| `/health/ready` 返回 **503**，`detail.graph=false` | `OPENAI_API_KEY` 未配置/为空，LLM 初始化失败（`api/main.py:266-270`） | 在 `.env` 填 key 后重启；容器确认 `--env-file .env` 生效。诊断只看 `/health/ready` 的 detail，别用 `/health`（它恒 200） |
 | 聊天请求返回 503 `服务未就绪：LLM 未配置…` | 同上，`_require_graph()` 拒绝转发 | 同上 |
 | `EmbeddingUnavailableError`（`memory/long_term.py:90`） | 向量化调用失败/维度与 `EMBEDDING_DIM` 不符/无 key；`ALLOW_EMBEDDING_FALLBACK=false` 时**禁止伪向量**，直接抛错（G7） | 核对 `EMBEDDING_MODEL` 与 `EMBEDDING_DIM` 是否匹配（换模型必须换维度）、`OPENAI_BASE_URL` 网关是否提供 embedding、网络可达性。**不建议**改成 `ALLOW_EMBEDDING_FALLBACK=true`：那只会把报错换成静默的低质检索结果 |
 | **429** `请求过于频繁`（带 `Retry-After`） | 命中 `RATE_LIMIT_PER_MINUTE`（默认 60/调用方/分钟） | 按 `Retry-After` 退避；压测或批量导入再调该值。多副本时限流按 principal 计数，共用 Redis 才准确 |
@@ -229,7 +229,7 @@ compose 默认**单副本**。加副本（`docker compose up -d --scale app=2`�
 - [ ] `API_KEYS` 设了强随机值（逗号分隔多调用方），`REQUIRE_AUTH=true`。默认 `false` 是开发姿态，
       公网裸奔等于把所有接口开放。
 - [ ] `CORS_ORIGINS` 收紧到实际前端域名（默认含 `http://localhost:8000`）；不要用 `*`，
-      `allow_credentials` 逻辑与 `*` 互斥（`api/main.py:296`）。
+      `allow_credentials` 逻辑与 `*` 互斥（`api/main.py:437-440`）。
 - [ ] **`.env` 不提交**：已在 `.gitignore`/`.dockerignore` 排除，仓库只留 `.env.example`。
       密钥泄漏后先轮换再排查，改历史不算处置完毕。
 - [ ] `ENABLE_DEBUG_TOOL_ENDPOINTS=false`（调试端点可直调工具）。
@@ -247,12 +247,13 @@ compose 默认**单副本**。加副本（`docker compose up -d --scale app=2`�
 
 ## 7. 与 CI 的关系
 
-[.github/workflows/ci.yml](../.github/workflows/ci.yml)：
+CI workflow 目前未启用：仓库内没有 `.github/workflows/`，门禁流程只以模板形式存于
+[docs/ci/ci.yml.example](../docs/ci/ci.yml.example)（启用步骤见模板头部注释）。模板编码的门禁：
 
 - `lint-test`（ubuntu-latest, Python 3.12, pip 缓存）：
   `ruff check . --exclude docs` → `pytest -q`，并显式 `OPENAI_API_KEY=""` /
   `REQUIRE_AUTH=false` / `OTEL_CONSOLE_EXPORT=false` 保证离线复现。
-  本地 `make lint` + `make test` 与之等价（当前基线 188 passed）。
+  本地 `make lint` + `make test` 与之等价。
 - `package`（needs lint-test，仅 push 到 main）：`docker/build-push-action` 且 `push: false`，
   只验证可构建性，不推 registry。
 - `concurrency` 按 workflow+ref 取消进行中的旧运行；`permissions: contents: read`。
