@@ -1,6 +1,6 @@
 # 实现状态（对照 UPGRADE-PLAN-v2 任务表）
 
-> 版本 v0.4.0 · 测试 384 项（全离线）· 覆盖率约 82% · ruff 全绿
+> 版本 v0.4.0 · 测试 423 项（全离线）· 覆盖率约 82% · ruff 全绿
 > 状态定义：✅ 完成 ｜ 🟡 部分完成（有明确偏差）｜ ⏸ 阻塞（缺外部输入）｜ ⛔ 未启动
 
 ## 总览
@@ -26,7 +26,7 @@
 | T-P0-06 | 知识库写入治理 | ✅ | 移除对话原文入库；`save()` 在 lifespan 接入；doc_id 去重 |
 | T-P0-07 | 接口设防 | ✅ | 鉴权 / 限流 / 长度 / CORS；`tests/test_api.py`、`tests/test_admin_rate_limit.py` |
 | T-P0-08 | 死代码与配置接线 | ✅ | 删除 `intent_router.py`、`working_memory.py`、`checkpoint_retention_days` |
-| T-P0-09 | 测试与评估基线 | ✅ | 292 项测试；`evaluation/datasets/v1.jsonl`（38 条） |
+| T-P0-09 | 测试与评估基线 | ✅ | 423 项测试；`evaluation/datasets/v1.jsonl`（38 条） |
 | T-P0-10 | 异步边界修复 | ✅ | `asearch` + `asyncio.to_thread`；`tests/test_memory.py` |
 | T-P0-11 | 容器与运行时快修 | ✅ | `Dockerfile`：多阶段、非 root、HEALTHCHECK、无 `--reload` |
 
@@ -82,7 +82,7 @@
 ## 如何复核
 
 ```bash
-python -m pytest -q                     # 384 项
+python -m pytest -q                     # 423 项
 python -m ruff check . --exclude docs   # 全绿
 python -m evaluation.run                # 路由 + 合规门禁
 make calibrate                          # 检索阈值校准（需真实数据才有意义）

@@ -169,8 +169,8 @@ python scripts/build_demo.py --check  # 校验与 static/ 是否同步（CI / �
 
 ## 验证
 
-- `tests/test_static_ui.py`（10 项，无需浏览器）：DOM id、图标注册、本地资源、无外链、无 emoji、无 `alert`、主题令牌、Markdown 不使用 `innerHTML`；
-- `python -m pytest -q` → **394 passed**；
+- `tests/test_static_ui.py`（11 项，无需浏览器）：DOM id、图标注册、本地资源、无外链、无 emoji、无 `alert`、主题令牌、Markdown 不使用 `innerHTML`；
+- `python -m pytest -q` → **423 passed**；
 - 浏览器矩阵（Playwright + Edge，临时脚本未入库）：1440×900 / 768×900 / 390×844 / 360×844，暗/亮、离线、SSE 错误、429、长会话 40 条、AG-UI；控制台零报错、无横向溢出。
 
 ## 已知限制

@@ -21,7 +21,7 @@ make ci         # 本地 CI 等价物：ruff → pytest → 评估门禁（GitHu
 
 ```bash
 python -m ruff check . --exclude docs   # 必须 0 告警
-python -m pytest -q                     # 必须全绿（当前 290+ 项，全离线）
+python -m pytest -q                     # 必须全绿（当前 423 项，全离线）
 ```
 
 临时跳过测试提交：`SKIP_TESTS=1 git commit ...`；完全绕过钩子：`git commit --no-verify`。
