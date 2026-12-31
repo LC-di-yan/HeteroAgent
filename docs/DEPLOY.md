@@ -58,10 +58,10 @@ curl.exe http://127.0.0.1:8000/health/ready   # 期望 200 {"status":"ready",...
 ## 2. 单容器 docker run
 
 ```bash
-docker build -t heteroagent:0.3.0 .
+docker build -t heteroagent:0.4.0 .
 docker run --rm -p 8000:8000 --env-file .env \
   -v "$PWD/var:/app/var" \
-  heteroagent:0.3.0
+  heteroagent:0.4.0
 ```
 
 镜像事实（[Dockerfile](../Dockerfile)）：多阶段构建、以非 root 的 `appuser` 运行、
@@ -240,7 +240,7 @@ compose 默认**单副本**。加副本（`docker compose up -d --scale app=2`�
 - [ ] `APPROVAL_TTL_SECONDS` 与合规留存要求对齐；检查点保留周期由运维轮换（见第 4 节，应用层不提供 retention 配置项）。
       `var/` 里的检查点含会话内容，纳入备份与清理策略。
 - [ ] `OTEL_CONSOLE_EXPORT=false`（生产 trace 走 `/health` 之外的 OTLP 端点，控制台导出会把内容打到 stdout）。
-- [ ] 生产镜像 tag 固定版本（`heteroagent:0.3.0`），不用 `latest`；`jaegertracing/all-in-one:latest`
+- [ ] 生产镜像 tag 固定版本（`heteroagent:0.4.0`），不用 `latest`；`jaegertracing/all-in-one:latest`
       仅限本地栈。
 
 ---

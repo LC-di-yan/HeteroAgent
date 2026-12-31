@@ -12,7 +12,7 @@
 PY ?= python
 HOST ?= 127.0.0.1
 PORT ?= 8000
-IMAGE ?= heteroagent:0.3.0
+IMAGE ?= heteroagent:0.4.0
 COMPOSE ?= docker compose
 
 .DEFAULT_GOAL := install
@@ -56,7 +56,7 @@ cov:
 	$(PY) -m pytest -q --cov=api --cov=agents --cov=memory --cov=security --cov=tooling --cov=tracing --cov=evaluation --cov-report=term-missing
 
 # 构建生产镜像（多阶段、非 root、HEALTHCHECK，见 Dockerfile）
-# 等价命令：docker build -t heteroagent:0.3.0 .
+# 等价命令：docker build -t heteroagent:0.4.0 .
 docker-build:
 	docker build -t $(IMAGE) .
 

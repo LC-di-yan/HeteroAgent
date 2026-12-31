@@ -7,8 +7,8 @@
 # runtime 里没有任何构建工具链，也不存在 .env / var / vector_store / tests。
 #
 # 依赖真相源：pyproject.toml；本镜像按 requirements.txt 安装运行时依赖。
-# 构建：docker build -t heteroagent:0.2.0 .
-# 运行：docker run --rm -p 8000:8000 --env-file .env heteroagent:0.2.0
+# 构建：docker build -t heteroagent:0.4.0 .
+# 运行：docker run --rm -p 8000:8000 --env-file .env heteroagent:0.4.0
 # ══════════════════════════════════════════════════════════════════════
 
 # ── Stage 1: builder ── 只用于安装依赖，产物是 /install 目录树

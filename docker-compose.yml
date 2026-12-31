@@ -15,7 +15,7 @@
 services:
   app:
     build: .
-    image: heteroagent:0.3.0
+    image: heteroagent:0.4.0
     # 宿主 8000 → 容器 8000；容器内 uvicorn 绑定 0.0.0.0
     ports:
       - "8000:8000"
