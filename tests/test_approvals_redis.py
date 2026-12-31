@@ -63,6 +63,25 @@ def test_double_decision_rejected():
         asyncio.run(store.decide(rec.approval_id, "rejected", "a", None))
 
 
+@pytest.mark.parametrize("decision", ["approved", "rejected"])
+def test_valid_decision_accepted(decision):
+    store = _store()
+    rec = _request(store)
+    decided, _ = asyncio.run(store.decide(rec.approval_id, decision, "a", None))
+    assert decided.state == decision
+
+
+@pytest.mark.parametrize("decision", ["APPROVED ", "approve", "", None])
+def test_invalid_decision_rejected(decision):
+    store = _store()
+    rec = _request(store)
+    with pytest.raises(ValueError, match="approved 或 rejected"):
+        asyncio.run(store.decide(rec.approval_id, decision, "a", None))
+    fetched = asyncio.run(store.get(rec.approval_id))
+    assert fetched.state == "pending"  # 非法决策不得改写记录状态
+    assert asyncio.run(store.audit_rows()) == []  # 也不得落审计行
+
+
 def test_unknown_id_raises_keyerror():
     store = _store()
     with pytest.raises(KeyError):

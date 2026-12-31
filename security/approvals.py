@@ -23,6 +23,7 @@ PENDING_KEY = "heteroagent:approval:pending"
 GENESIS_HASH = "0" * 64
 
 VALID_STATES = {"pending", "approved", "rejected", "expired"}
+VALID_DECISIONS = ("approved", "rejected")
 
 
 @dataclass
@@ -155,7 +156,7 @@ class MemoryApprovalStore:
             raise KeyError(approval_id)
         if rec.state != "pending":
             raise ValueError(f"审批单状态为 {rec.state}，不可重复决策")
-        if decision not in ("approved", "rejected"):
+        if decision not in VALID_DECISIONS:
             raise ValueError("decision 必须是 approved 或 rejected")
         rec.state = decision
         rec.decided_at = time.time()
@@ -248,6 +249,8 @@ class RedisApprovalStore:
             raise KeyError(approval_id)
         if rec.state != "pending":
             raise ValueError(f"审批单状态为 {rec.state}，不可重复决策")
+        if decision not in VALID_DECISIONS:
+            raise ValueError("decision 必须是 approved 或 rejected")
         rec.state = decision
         rec.decided_at = time.time()
         rec.decided_by = actor
