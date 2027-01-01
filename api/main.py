@@ -87,12 +87,21 @@ def count_tokens(text: str) -> int:
     return max(1, len(text) // 2)
 
 
-async def _build_context_messages(stm: Any, session_id: str, current_message: str, max_tokens: int) -> list:
+def _stm_namespace(user_id: str, session_id: str) -> str:
+    """短期记忆命名空间，与检查点线程键 thread_id 同口径（user_id:session_id）。
+
+    不同用户复用同一 session_id 时按 user_id 分桶，避免串读彼此历史；
+    与 create 图时 ``f"{user_id}:{session_id}"`` 的线程键保持一致。
+    """
+    return f"{user_id}:{session_id}"[:255]
+
+
+async def _build_context_messages(stm: Any, namespace: str, current_message: str, max_tokens: int) -> list:
     """从短期记忆构建带 Token 预算的上下文（从最新向前截断）。"""
     from langchain_core.messages import AIMessage, HumanMessage
 
     try:
-        history = await stm.get_history(session_id)
+        history = await stm.get_history(namespace)
     except Exception:
         history = []
     if not history:
@@ -542,9 +551,10 @@ def create_app(
             )
         session_id = session_id or str(uuid.uuid4())
         trace_id = uuid.uuid4().hex
-        await app.state.stm.add_message(session_id, "user", message)
+        namespace = _stm_namespace(user_id, session_id)
+        await app.state.stm.add_message(namespace, "user", message)
         context_messages = await _build_context_messages(
-            app.state.stm, session_id, message, st.max_context_tokens
+            app.state.stm, namespace, message, st.max_context_tokens
         )
         initial_state = {
             "messages": context_messages,
@@ -605,7 +615,7 @@ def create_app(
             "您的请求涉及敏感内容或需要人工确认，已转入人工审核流程。"
             f"审批编号：{record.approval_id}。人工确认后我们会尽快回复您。"
         )
-        await app.state.stm.add_message(session_id, "assistant", notice)
+        await app.state.stm.add_message(_stm_namespace(user_id, session_id), "assistant", notice)
         return ChatResponse(
             response=notice,
             session_id=session_id,
@@ -624,7 +634,9 @@ def create_app(
                 "您的请求涉及敏感内容或需要人工确认，已转入人工审核流程。"
                 f"审批编号：{run['approval_id']}。人工确认后我们会尽快回复您。"
             )
-            await app.state.stm.add_message(run["session_id"], "assistant", notice)
+            await app.state.stm.add_message(
+                _stm_namespace(request.user_id, run["session_id"]), "assistant", notice
+            )
             return ChatResponse(
                 response=notice,
                 session_id=run["session_id"],
@@ -643,7 +655,9 @@ def create_app(
         app.state.budget.add_tokens(
             request.user_id, count_tokens(request.message) + count_tokens(final_response)
         )
-        await app.state.stm.add_message(run["session_id"], "assistant", final_response)
+        await app.state.stm.add_message(
+            _stm_namespace(request.user_id, run["session_id"]), "assistant", final_response
+        )
         cache_info = result.get("sub_results", {}).get("cache") or {}
         return ChatResponse(
             response=final_response,
@@ -674,7 +688,8 @@ def create_app(
             yield {"type": "stage", "node": "synthesize", "label": _STAGE_LABELS["synthesize"]}
             if run.get("interrupted"):
                 yield await _interrupted_payload(
-                    run["approval_id"], run["session_id"], str(result.get("intent", "unknown"))
+                    run["approval_id"], run["session_id"],
+                    str(result.get("intent", "unknown")), user_id,
                 )
             elif not result.get("compliance_passed", True):
                 chat_response = await _handle_compliance_failure(
@@ -689,7 +704,9 @@ def create_app(
                 }
             else:
                 response_text = result.get("final_response", "")
-                await app.state.stm.add_message(run["session_id"], "assistant", response_text)
+                await app.state.stm.add_message(
+                    _stm_namespace(user_id, run["session_id"]), "assistant", response_text
+                )
                 yield {
                     "type": "response",
                     "response": response_text,
@@ -709,9 +726,10 @@ def create_app(
             }
             return
         trace_id = uuid.uuid4().hex
-        await app.state.stm.add_message(session_id, "user", message)
+        namespace = _stm_namespace(user_id, session_id)
+        await app.state.stm.add_message(namespace, "user", message)
         context_messages = await _build_context_messages(
-            app.state.stm, session_id, message, st.max_context_tokens
+            app.state.stm, namespace, message, st.max_context_tokens
         )
         initial_state = {
             "messages": context_messages,
@@ -763,7 +781,9 @@ def create_app(
                 }
 
         if approval_id is not None:
-            yield await _interrupted_payload(approval_id, session_id, str(state.get("intent", "unknown")))
+            yield await _interrupted_payload(
+                approval_id, session_id, str(state.get("intent", "unknown")), user_id
+            )
             return
 
         if not state.get("compliance_passed", True):
@@ -783,7 +803,7 @@ def create_app(
         app.state.budget.add_tokens(
             user_id, count_tokens(message) + count_tokens(response_text)
         )
-        await app.state.stm.add_message(session_id, "assistant", response_text)
+        await app.state.stm.add_message(namespace, "assistant", response_text)
         yield {
             "type": "response",
             "response": response_text,
@@ -793,13 +813,13 @@ def create_app(
         }
 
     async def _interrupted_payload(
-        approval_id: str | None, session_id: str, intent: str
+        approval_id: str | None, session_id: str, intent: str, user_id: str
     ) -> dict[str, Any]:
         notice = (
             "您的请求涉及敏感内容或需要人工确认，已转入人工审核流程。"
             f"审批编号：{approval_id}。人工确认后我们会尽快回复您。"
         )
-        await app.state.stm.add_message(session_id, "assistant", notice)
+        await app.state.stm.add_message(_stm_namespace(user_id, session_id), "assistant", notice)
         return {
             "type": "response",
             "response": notice,
@@ -882,9 +902,11 @@ def create_app(
     # ── 历史 ──
 
     @app.get("/api/history/{session_id}")
-    async def history(session_id: str, principal: str = Depends(limited)):
+    async def history(
+        session_id: str, user_id: str = "anonymous", principal: str = Depends(limited)
+    ):
         try:
-            messages = await app.state.stm.get_history(session_id)
+            messages = await app.state.stm.get_history(_stm_namespace(user_id, session_id))
         except Exception as exc:
             raise HTTPException(status_code=502, detail=f"读取历史失败: {type(exc).__name__}") from exc
         return {"session_id": session_id, "messages": messages}
@@ -953,7 +975,9 @@ def create_app(
             raise HTTPException(status_code=409, detail=str(exc)) from None
 
         response_text = await _resume_or_fallback(rec, decision, body, principal)
-        await app.state.stm.add_message(rec.session_id, "assistant", response_text)
+        await app.state.stm.add_message(
+            _stm_namespace(rec.tenant_id, rec.session_id), "assistant", response_text
+        )
         return {
             "status": decision,
             "approval_id": rec.approval_id,

@@ -235,8 +235,9 @@ export function health() {
   return requestJson('/health/live', { timeoutMs: 5000 });
 }
 
-export function history(sessionId, apiKey) {
-  return requestJson('/api/history/' + encodeURIComponent(sessionId), { apiKey: apiKey, timeoutMs: 8000 });
+export function history(sessionId, userId, apiKey) {
+  const query = userId ? '?user_id=' + encodeURIComponent(userId) : '';
+  return requestJson('/api/history/' + encodeURIComponent(sessionId) + query, { apiKey: apiKey, timeoutMs: 8000 });
 }
 
 export function pendingApprovals(apiKey) {

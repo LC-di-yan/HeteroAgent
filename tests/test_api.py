@@ -102,7 +102,27 @@ def test_chat_success_headers_and_history():
     assert body["compliance_passed"] is True
     assert body["trace_id"]
     assert resp.headers.get("X-Request-ID")
-    assert any(m["role"] == "assistant" for m in stm.messages["s1"])
+    assert any(m["role"] == "assistant" for m in stm.messages["u1:s1"])
+
+
+def test_short_term_memory_scoped_by_user_not_shared_session_id():
+    """跨用户隔离回归：同一 session_id 下，A 写入的短期记忆对 B 不可见。"""
+    client, stm, _ = _make_app()
+    client.post("/api/chat", json={"message": "理财A收益", "user_id": "alice", "session_id": "s1"})
+
+    # 同一 session_id，bob 读取不到 alice 的历史
+    bob = client.get("/api/history/s1", params={"user_id": "bob"})
+    assert bob.status_code == 200
+    assert bob.json()["messages"] == []
+
+    # alice 自己能读到
+    alice = client.get("/api/history/s1", params={"user_id": "alice"})
+    assert alice.status_code == 200
+    assert any(m["role"] == "assistant" for m in alice.json()["messages"])
+
+    # 历史按 user_id:session_id 分桶，不存在裸 session_id 共享桶
+    assert "alice:s1" in stm.messages
+    assert "s1" not in stm.messages
 
 
 def test_injection_blocked_before_any_llm_call():

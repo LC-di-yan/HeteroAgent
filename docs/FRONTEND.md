@@ -130,7 +130,7 @@ DEMO_MODE=true python -m uvicorn api.main:app --host 127.0.0.1 --port 8000
 
 ### 其它端点
 
-- `GET /api/history/{session_id}` — 服务端短期记忆（抽屉「历史」）
+- `GET /api/history/{session_id}?user_id=...` — 服务端短期记忆（抽屉「历史」），按 `user_id:session_id` 分桶，需带上当前用户标识
 - `GET /api/metrics` — 节点指标 / 熔断状态（抽屉「指标」，需鉴权时带 `x-api-key`）
 - `GET /health/live` — 页脚健康状态、30s 轮询、离线横幅
 

@@ -986,7 +986,7 @@ async function renderHistoryPanel() {
   panel.appendChild(head);
   panel.appendChild(skeletonRows(3));
   try {
-    const data = await api.history(state.sessionId, state.settings.apiKey);
+    const data = await api.history(state.sessionId, state.settings.userId, state.settings.apiKey);
     const messages = (data && data.messages) || [];
     state.historyCache = messages;
     refs.histCount.textContent = messages.length ? String(messages.length) : '';
@@ -1007,7 +1007,7 @@ async function renderHistoryPanel() {
       ]));
     });
     panel.appendChild(list);
-    panel.appendChild(el('p', { class: 'approval-note', text: '按 session_id 隔离，最多保留最近若干轮；仅用于服务端上下文拼接。' }));
+    panel.appendChild(el('p', { class: 'approval-note', text: '按用户与会话隔离，最多保留最近若干轮；仅用于服务端上下文拼接。' }));
   } catch (err) {
     clear(panel);
     panel.appendChild(head);
